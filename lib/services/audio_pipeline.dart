@@ -60,6 +60,12 @@ class AudioPipeline {
     } catch (_) {}
   }
 
+  Future<void> setPlaybackVolume(double volume) async {
+    try {
+      await _audioChannel.invokeMethod('setPlaybackVolume', volume);
+    } catch (_) {}
+  }
+
   void _processPcm16Frame(Uint8List pcmBytes) {
     final double rms = _computeNormalizedRms(pcmBytes);
     final now = DateTime.now();

@@ -39,6 +39,11 @@ import NetworkExtension
           self.helmetAudioManager.playPcmFrame(typedData.data)
         }
         result(nil)
+      case "setPlaybackVolume":
+        if let vol = call.arguments as? Double {
+          self.helmetAudioManager.setPlaybackVolume(Float(vol))
+        }
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -144,6 +149,13 @@ final class HelmetAudioManager: NSObject {
     private var micEventSink: FlutterEventSink?
     private var meshEventSink: FlutterEventSink?
     private var isCapturing = false
+    private var playbackVolume: Float = 0.75
+
+    // Estado de filtros DSP (HPF captura + LPF de-hiss reproducción)
+    private var hpfPrevIn: Float = 0.0
+    private var hpfPrevOut: Float = 0.0
+    private var lpfPrevOut: Float = 0.0
+    private var gateGain: Float = 1.0
 
     private let serviceType = "motomesh"
     private var myPeerId: MCPeerID?
@@ -161,6 +173,10 @@ final class HelmetAudioManager: NSObject {
 
     func setMeshEventSink(_ sink: FlutterEventSink?) {
         meshEventSink = sink
+    }
+
+    func setPlaybackVolume(_ volume: Float) {
+        playbackVolume = max(0.0, min(2.0, volume))
     }
 
     func requestMicAndStartHelmetSco(completion: @escaping ([String: Any]) -> Void) {
@@ -246,19 +262,41 @@ final class HelmetAudioManager: NSObject {
 
             var int16Samples = [Int16]()
             let step = srcRate / dstRate
+            let halfWin = max(0, Int(step / 2.0))
             let outCount = Int(Double(srcCount) / step)
             if outCount <= 0 { return }
             int16Samples.reserveCapacity(outCount)
 
+            // Coeficiente HPF ~110 Hz @ 16kHz para eliminar viento/zumbido grave
+            let hpfAlpha: Float = 0.958
+            // Compuerta suave contra ruido de fondo tipo radio (-42 dBFS)
+            let gateThreshold: Float = 0.008
+
             if let floatData = buffer.floatChannelData?[0] {
                 for i in 0..<outCount {
-                    let pos = Double(i) * step
-                    let idx0 = min(Int(pos), srcCount - 1)
-                    let idx1 = min(idx0 + 1, srcCount - 1)
-                    let frac = Float(pos - Double(idx0))
-                    let sample = floatData[idx0] * (1.0 - frac) + floatData[idx1] * frac
-                    let boosted = max(-1.0, min(1.0, sample * 1.6))
-                    int16Samples.append(Int16(boosted * 32767.0))
+                    let center = Int(Double(i) * step)
+                    let lo = max(0, center - halfWin)
+                    let hi = min(srcCount - 1, center + halfWin)
+
+                    // 1) Filtro anti-aliasing promedio en ventana antes de diezmado a 16kHz
+                    var sum: Float = 0.0
+                    let count = Float(hi - lo + 1)
+                    for k in lo...hi {
+                        sum += floatData[k]
+                    }
+                    let raw = sum / count
+
+                    // 2) Filtro paso-alto (HPF) 110 Hz
+                    let hpf = hpfAlpha * (self.hpfPrevOut + raw - self.hpfPrevIn)
+                    self.hpfPrevIn = raw
+                    self.hpfPrevOut = hpf
+
+                    // 3) Expander / Noise Gate suave para silenciar siseo de fondo sin cortes bruscos
+                    let absVal = abs(hpf)
+                    let targetGain: Float = absVal >= gateThreshold ? 1.0 : max(0.12, absVal / gateThreshold)
+                    self.gateGain = self.gateGain * 0.9 + targetGain * 0.1
+                    let clean = max(-1.0, min(1.0, hpf * self.gateGain))
+                    int16Samples.append(Int16(clean * 32767.0))
                 }
             } else if let int16Data = buffer.int16ChannelData?[0] {
                 for i in 0..<outCount {
@@ -301,12 +339,15 @@ final class HelmetAudioManager: NSObject {
         }
         buffer.frameLength = frameCount
         if let dst = buffer.floatChannelData {
+            // Filtro paso-bajo suave (~5.5 kHz @ 16kHz) para eliminar siseo agudo de radio
+            let lpfAlpha: Float = 0.65
+            let vol = playbackVolume
             data.withUnsafeBytes { rawPtr in
                 if let src = rawPtr.bindMemory(to: Int16.self).baseAddress {
                     for i in 0..<sampleCount {
                         let norm = Float(src[i]) / 32768.0
-                        // Ganancia 2.8x con soft-clipping (tanh) para volumen alto y claro sin distorsión
-                        dst[0][i] = tanhf(norm * 2.8)
+                        self.lpfPrevOut = self.lpfPrevOut + lpfAlpha * (norm - self.lpfPrevOut)
+                        dst[0][i] = tanhf(self.lpfPrevOut * vol)
                     }
                 }
             }

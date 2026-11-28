@@ -103,6 +103,7 @@ class IntercomController extends ChangeNotifier {
     notifyListeners();
 
     await _mesh.startOfflineMesh(groupCode: groupCode, myAlias: alias);
+    await _audio.setPlaybackVolume(_state.playbackVolume);
     _audio.startCaptureLoop();
 
     _state = _state.copyWith(
@@ -152,6 +153,12 @@ class IntercomController extends ChangeNotifier {
   void updateVoxThreshold(double value) {
     _audio.voxThreshold = value;
     _state = _state.copyWith(voxThreshold: value);
+    notifyListeners();
+  }
+
+  void updatePlaybackVolume(double value) {
+    _audio.setPlaybackVolume(value);
+    _state = _state.copyWith(playbackVolume: value);
     notifyListeners();
   }
 

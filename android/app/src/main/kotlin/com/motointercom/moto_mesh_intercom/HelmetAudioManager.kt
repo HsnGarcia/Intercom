@@ -101,6 +101,11 @@ class HelmetAudioManager(private val context: Context) {
         audioTrack?.write(pcmBytes, 0, pcmBytes.size)
     }
 
+    fun setPlaybackVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        audioTrack?.setVolume(clamped)
+    }
+
     private fun ensureAudioTrack() {
         if (audioTrack != null) return
         val minBuf = AudioTrack.getMinBufferSize(

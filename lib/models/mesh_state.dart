@@ -26,6 +26,7 @@ class MeshState {
   final int txPackets;
   final int rxPackets;
   final double voxThreshold;
+  final double playbackVolume;
   final String? statusMessage;
 
   const MeshState({
@@ -41,6 +42,7 @@ class MeshState {
     this.txPackets = 0,
     this.rxPackets = 0,
     this.voxThreshold = 0.04,
+    this.playbackVolume = 0.75,
     this.statusMessage,
   });
 
@@ -57,6 +59,7 @@ class MeshState {
     int? txPackets,
     int? rxPackets,
     double? voxThreshold,
+    double? playbackVolume,
     String? statusMessage,
   }) {
     return MeshState(
@@ -72,6 +75,7 @@ class MeshState {
       txPackets: txPackets ?? this.txPackets,
       rxPackets: rxPackets ?? this.rxPackets,
       voxThreshold: voxThreshold ?? this.voxThreshold,
+      playbackVolume: playbackVolume ?? this.playbackVolume,
       statusMessage: statusMessage ?? this.statusMessage,
     );
   }

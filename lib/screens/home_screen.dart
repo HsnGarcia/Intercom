@@ -184,6 +184,30 @@ class _HomeScreenState extends State<HomeScreen> {
                           'Umbral ${(state.voxThreshold * 100).round()}%',
                       onChanged: controller.updateVoxThreshold,
                     ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Volumen que escuchas',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          '${(state.playbackVolume * 100).round()}%',
+                          style: const TextStyle(
+                            color: Color(0xFFFF6B00),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: state.playbackVolume.clamp(0.0, 2.0),
+                      min: 0.0,
+                      max: 2.0,
+                      divisions: 20,
+                      label: '${(state.playbackVolume * 100).round()}%',
+                      onChanged: controller.updatePlaybackVolume,
+                    ),
                   ],
                 ),
               ),

@@ -35,6 +35,11 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(null)
                 }
+                "setPlaybackVolume" -> {
+                    val vol = (call.arguments as? Number)?.toFloat() ?: 0.75f
+                    helmetAudioManager.setPlaybackVolume(vol)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
