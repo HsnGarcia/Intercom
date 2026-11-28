@@ -195,6 +195,7 @@ final class HelmetAudioManager: NSObject {
                 options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker]
             )
             try session.setPreferredSampleRate(16000)
+            try session.setPreferredIOBufferDuration(0.02)
             try session.setActive(true)
 
             let btInput = session.availableInputs?.first { input in
@@ -231,36 +232,43 @@ final class HelmetAudioManager: NSObject {
         if !audioEngine.attachedNodes.contains(playerNode) {
             audioEngine.attach(playerNode)
         }
+        playerNode.volume = 1.0
+        audioEngine.mainMixerNode.outputVolume = 1.0
         audioEngine.connect(playerNode, to: audioEngine.mainMixerNode, format: playbackFormat)
 
-        guard let converter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
-            return
-        }
-
         inputNode.removeTap(onBus: 0)
-        inputNode.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
+        inputNode.installTap(onBus: 0, bufferSize: 640, format: inputFormat) { [weak self] buffer, _ in
             guard let self = self, let sink = self.micEventSink else { return }
-            let ratio = self.targetFormat.sampleRate / inputFormat.sampleRate
-            let outCapacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 16
-            guard let converted = AVAudioPCMBuffer(pcmFormat: self.targetFormat, frameCapacity: outCapacity) else {
-                return
-            }
+            let srcRate = inputFormat.sampleRate
+            let dstRate = 16000.0
+            let srcCount = Int(buffer.frameLength)
+            if srcCount == 0 { return }
 
-            var error: NSError?
-            var inputConsumed = false
-            converter.convert(to: converted, error: &error) { _, outStatus in
-                if inputConsumed {
-                    outStatus.pointee = .noDataNow
-                    return nil
+            var int16Samples = [Int16]()
+            let step = srcRate / dstRate
+            let outCount = Int(Double(srcCount) / step)
+            if outCount <= 0 { return }
+            int16Samples.reserveCapacity(outCount)
+
+            if let floatData = buffer.floatChannelData?[0] {
+                for i in 0..<outCount {
+                    let pos = Double(i) * step
+                    let idx0 = min(Int(pos), srcCount - 1)
+                    let idx1 = min(idx0 + 1, srcCount - 1)
+                    let frac = Float(pos - Double(idx0))
+                    let sample = floatData[idx0] * (1.0 - frac) + floatData[idx1] * frac
+                    let boosted = max(-1.0, min(1.0, sample * 1.6))
+                    int16Samples.append(Int16(boosted * 32767.0))
                 }
-                inputConsumed = true
-                outStatus.pointee = .haveData
-                return buffer
+            } else if let int16Data = buffer.int16ChannelData?[0] {
+                for i in 0..<outCount {
+                    let idx = min(Int(Double(i) * step), srcCount - 1)
+                    int16Samples.append(int16Data[idx])
+                }
             }
 
-            if error == nil, converted.frameLength > 0, let channelData = converted.int16ChannelData {
-                let byteCount = Int(converted.frameLength) * MemoryLayout<Int16>.size
-                let data = Data(bytes: channelData[0], count: byteCount)
+            if !int16Samples.isEmpty {
+                let data = int16Samples.withUnsafeBytes { Data($0) }
                 DispatchQueue.main.async {
                     sink(FlutterStandardTypedData(bytes: data))
                 }
@@ -296,7 +304,9 @@ final class HelmetAudioManager: NSObject {
             data.withUnsafeBytes { rawPtr in
                 if let src = rawPtr.bindMemory(to: Int16.self).baseAddress {
                     for i in 0..<sampleCount {
-                        dst[0][i] = Float(src[i]) / 32768.0
+                        let norm = Float(src[i]) / 32768.0
+                        // Ganancia 2.8x con soft-clipping (tanh) para volumen alto y claro sin distorsión
+                        dst[0][i] = tanhf(norm * 2.8)
                     }
                 }
             }

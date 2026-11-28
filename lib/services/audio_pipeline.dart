@@ -15,7 +15,7 @@ class AudioPipeline {
 
   StreamSubscription<dynamic>? _micSub;
   DateTime _lastVoiceDetectedAt = DateTime.fromMillisecondsSinceEpoch(0);
-  final Duration voxHangover = const Duration(milliseconds: 450);
+  final Duration voxHangover = const Duration(milliseconds: 850);
 
   double voxThreshold = 0.04;
   bool isMuted = false;

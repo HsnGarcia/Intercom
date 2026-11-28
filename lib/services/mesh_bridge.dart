@@ -25,6 +25,7 @@ class MeshBridge {
   UDP? _udpSocket;
   MqttServerClient? _mqttClient;
   bool _mqttConnected = false;
+  final Set<String> _localMultipeerIds = {};
 
   StreamSubscription<List<ScanResult>>? _bleScanSub;
   StreamSubscription<dynamic>? _nativeMeshSub;
@@ -172,6 +173,7 @@ class MeshBridge {
         final state = event['state'] as String? ?? 'disconnected';
         final alias = event['alias'] as String? ?? peerId;
         if (state == 'connected') {
+          _localMultipeerIds.add(peerId);
           _upsertPeer(
             RiderPeer(
               id: peerId,
@@ -180,11 +182,14 @@ class MeshBridge {
               lastSeen: DateTime.now(),
             ),
           );
-        } else if (state == 'disconnected' && !_mqttConnected) {
-          _peers.remove(peerId);
-          _peersController.add(_peers.values.toList());
+        } else if (state == 'disconnected') {
+          _localMultipeerIds.remove(peerId);
+          if (!_mqttConnected) {
+            _peers.remove(peerId);
+            _peersController.add(_peers.values.toList());
+          }
         }
-      } else if (type == 'audio' && !_mqttConnected) {
+      } else if (type == 'audio') {
         final audio = event['data'];
         if (audio is Uint8List) {
           onPacketReceived?.call();
@@ -225,6 +230,7 @@ class MeshBridge {
     }
     _udpSocket?.close();
     _udpSocket = null;
+    _localMultipeerIds.clear();
     _peers.clear();
     _peersController.add([]);
 
@@ -273,6 +279,12 @@ class MeshBridge {
 
   void sendVoiceFrame(Uint8List frame) {
     onPacketSent?.call();
+
+    // Si hay conexión directa Multipeer en iOS, priorizarla (cero latencia de nube)
+    if (Platform.isIOS && _localMultipeerIds.isNotEmpty) {
+      _meshChannel.invokeMethod('sendMultipeerAudio', frame).catchError((_) {});
+      return;
+    }
 
     if (_mqttConnected && _mqttClient != null) {
       final idBytes = utf8.encode(_myId);
