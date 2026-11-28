@@ -26,11 +26,29 @@ class IntercomController extends ChangeNotifier {
     });
 
     _audio.onVoiceFrameReady = (frame) {
+      if (_state.isLoopbackTest) {
+        _audio.playRemotePcmFrame(frame);
+      }
       _mesh.sendVoiceFrame(frame);
     };
 
     _audio.onSpeakingStateChanged = (speaking) {
       _state = _state.copyWith(isSpeakingNow: speaking);
+      notifyListeners();
+    };
+
+    _mesh.onPacketSent = () {
+      _state = _state.copyWith(txPackets: _state.txPackets + 1);
+      notifyListeners();
+    };
+
+    _mesh.onPacketReceived = () {
+      _state = _state.copyWith(rxPackets: _state.rxPackets + 1);
+      notifyListeners();
+    };
+
+    _mesh.onTransportStatus = (msg) {
+      _state = _state.copyWith(statusMessage: msg);
       notifyListeners();
     };
 
@@ -46,6 +64,8 @@ class IntercomController extends ChangeNotifier {
     _state = _state.copyWith(
       groupCode: groupCode,
       myAlias: alias,
+      txPackets: 0,
+      rxPackets: 0,
       connectionStatus: MeshConnectionStatus.scanningBle,
       statusMessage: 'Solicitando permisos de Bluetooth, Wi-Fi y Micrófono...',
     );
@@ -78,7 +98,7 @@ class IntercomController extends ChangeNotifier {
           : HelmetAudioStatus.phoneSpeakerOnly,
       connectedHelmetName: helmetInfo['deviceName'] as String?,
       connectionStatus: MeshConnectionStatus.formingGroup,
-      statusMessage: 'Creando malla offline sin internet...',
+      statusMessage: 'Conectando grupo de voz...',
     );
     notifyListeners();
 
@@ -87,7 +107,7 @@ class IntercomController extends ChangeNotifier {
 
     _state = _state.copyWith(
       connectionStatus: MeshConnectionStatus.connectedOffline,
-      statusMessage: 'Malla Offline Activa · Manos Libres (VOX)',
+      statusMessage: 'Conectado · Manos Libres (VOX)',
     );
     notifyListeners();
   }
@@ -101,6 +121,7 @@ class IntercomController extends ChangeNotifier {
       connectionStatus: MeshConnectionStatus.disconnected,
       helmetStatus: HelmetAudioStatus.phoneSpeakerOnly,
       isSpeakingNow: false,
+      isLoopbackTest: false,
       statusMessage: 'Desconectado',
     );
     notifyListeners();
@@ -113,6 +134,11 @@ class IntercomController extends ChangeNotifier {
       isLocalMuted: next,
       isSpeakingNow: next ? false : _state.isSpeakingNow,
     );
+    notifyListeners();
+  }
+
+  void toggleLoopbackTest() {
+    _state = _state.copyWith(isLoopbackTest: !_state.isLoopbackTest);
     notifyListeners();
   }
 
@@ -131,8 +157,6 @@ class IntercomController extends ChangeNotifier {
 
   Future<bool> _requestRequiredPermissions() async {
     if (Platform.isIOS) {
-      // En iOS, AVAudioSession y MultipeerConnectivity solicitan nativamente
-      // Micrófono, Bluetooth y Red Local sin depender de macros de Podfile.
       return true;
     }
 

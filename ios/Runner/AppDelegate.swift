@@ -224,6 +224,9 @@ final class HelmetAudioManager: NSObject {
         if isCapturing { return }
         let inputNode = audioEngine.inputNode
         let inputFormat = inputNode.outputFormat(forBus: 0)
+        if inputFormat.sampleRate <= 0 || inputFormat.channelCount == 0 {
+            return
+        }
 
         if !audioEngine.attachedNodes.contains(playerNode) {
             audioEngine.attach(playerNode)
@@ -297,6 +300,9 @@ final class HelmetAudioManager: NSObject {
                     }
                 }
             }
+            if !audioEngine.isRunning {
+                try? audioEngine.start()
+            }
             if !playerNode.isPlaying {
                 playerNode.play()
             }
@@ -310,7 +316,9 @@ final class HelmetAudioManager: NSObject {
         stopMultipeerMesh()
         activeGroupCode = groupCode.uppercased()
 
-        let peer = MCPeerID(displayName: alias.isEmpty ? UIDevice.current.name : alias)
+        let baseName = alias.isEmpty ? UIDevice.current.name : alias
+        let uniqueName = "\(baseName)-\(String(UUID().uuidString.prefix(4)))"
+        let peer = MCPeerID(displayName: uniqueName)
         myPeerId = peer
 
         let session = MCSession(peer: peer, securityIdentity: nil, encryptionPreference: .none)

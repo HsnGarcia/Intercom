@@ -88,13 +88,30 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            state.statusMessage ??
-                                'Listo para rodar sin internet',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                state.statusMessage ??
+                                    'Listo para rodar sin internet',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (isConnected)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    'TX: ${state.txPackets} pkts  ·  RX: ${state.rxPackets} pkts',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.white70,
+                                      fontFamily: 'monospace',
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       ],
@@ -238,7 +255,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // Botones grandes aptos para guantes de moto
               const SizedBox(height: 12),
-              if (isConnected)
+              if (isConnected) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: state.isLoopbackTest
+                            ? const Color(0xFF00E676)
+                            : Colors.white70,
+                        side: BorderSide(
+                          color: state.isLoopbackTest
+                              ? const Color(0xFF00E676)
+                              : Colors.white24,
+                        ),
+                      ),
+                      onPressed: controller.toggleLoopbackTest,
+                      icon: const Icon(Icons.hearing),
+                      label: Text(
+                        state.isLoopbackTest
+                            ? 'ECO LOCAL ACTIVO (te escuchas tú mismo)'
+                            : 'PROBAR MI AUDIO LOCAL (ECO)',
+                      ),
+                    ),
+                  ),
+                ),
                 Row(
                   children: [
                     Expanded(
@@ -292,7 +334,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ],
-                )
+                ),
+              ]
               else
                 SizedBox(
                   height: 72,

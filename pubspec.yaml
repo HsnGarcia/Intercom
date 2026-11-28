@@ -16,6 +16,7 @@ dependencies:
   udp: ^5.0.3
   network_info_plus: ^6.0.1
   wakelock_plus: ^1.2.8
+  mqtt_client: ^10.2.0
 
 dev_dependencies:
   flutter_test:

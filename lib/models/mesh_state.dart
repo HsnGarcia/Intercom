@@ -22,7 +22,10 @@ class MeshState {
   final bool isLocalMuted;
   final bool isDeafened;
   final bool isSpeakingNow;
-  final double voxThreshold; // 0.05 (muy sensible) a 0.60 (alto ruido)
+  final bool isLoopbackTest;
+  final int txPackets;
+  final int rxPackets;
+  final double voxThreshold;
   final String? statusMessage;
 
   const MeshState({
@@ -34,6 +37,9 @@ class MeshState {
     this.isLocalMuted = false,
     this.isDeafened = false,
     this.isSpeakingNow = false,
+    this.isLoopbackTest = false,
+    this.txPackets = 0,
+    this.rxPackets = 0,
     this.voxThreshold = 0.04,
     this.statusMessage,
   });
@@ -47,6 +53,9 @@ class MeshState {
     bool? isLocalMuted,
     bool? isDeafened,
     bool? isSpeakingNow,
+    bool? isLoopbackTest,
+    int? txPackets,
+    int? rxPackets,
     double? voxThreshold,
     String? statusMessage,
   }) {
@@ -59,6 +68,9 @@ class MeshState {
       isLocalMuted: isLocalMuted ?? this.isLocalMuted,
       isDeafened: isDeafened ?? this.isDeafened,
       isSpeakingNow: isSpeakingNow ?? this.isSpeakingNow,
+      isLoopbackTest: isLoopbackTest ?? this.isLoopbackTest,
+      txPackets: txPackets ?? this.txPackets,
+      rxPackets: rxPackets ?? this.rxPackets,
       voxThreshold: voxThreshold ?? this.voxThreshold,
       statusMessage: statusMessage ?? this.statusMessage,
     );
