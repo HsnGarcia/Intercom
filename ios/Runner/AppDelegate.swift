@@ -205,10 +205,12 @@ final class HelmetAudioManager: NSObject {
     func startHelmetSco() -> [String: Any] {
         let session = AVAudioSession.sharedInstance()
         do {
+            // .mixWithOthers + mode .default permite reproducir Spotify/Apple Music
+            // al mismo tiempo sin pausar la música al activar el intercomunicador
             try session.setCategory(
                 .playAndRecord,
-                mode: .voiceChat,
-                options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker]
+                mode: .default,
+                options: [.mixWithOthers, .allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker]
             )
             try session.setPreferredSampleRate(16000)
             try session.setPreferredIOBufferDuration(0.02)
@@ -234,7 +236,7 @@ final class HelmetAudioManager: NSObject {
 
     func stopHelmetSco() {
         stopAudioEngine()
-        try? AVAudioSession.sharedInstance().setActive(false)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private func startAudioEngine() {
